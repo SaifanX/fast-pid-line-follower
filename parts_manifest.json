@@ -1,0 +1,157 @@
+{
+  "schema_version": "1.0",
+  "project": "fast-pid-line-follower-v2",
+  "reference": {
+    "github": "https://github.com/0xShyamRavi/PID-Line-Follower-Robot",
+    "instructables": "https://www.instructables.com/Make-a-FAST-Line-Follower-Robot-Using-PID/"
+  },
+  "electrical_contract": {
+    "battery": "2S LiPo (7.4 V nominal, 8.4 V max, 6.4 V cutoff, >= 25C, 450-850 mAh)",
+    "motor_supply_rail": "V_Batt switched -> TB6612FNG VM (15 V max)",
+    "logic_voltage_v": 3.3,
+    "mcu_input_rail_v": 5.0,
+    "buck_output_note": "Tune MP1584EN/Mini360 to 5.00 V on multimeter before connecting ESP32 (or 5.30 V if using a 1N5819 Schottky anti-backfeed diode).",
+    "tb6612fng_vcc_v": 3.3,
+    "ir_array_supply_v": 3.3,
+    "anti_backfeed": "1N5819 Schottky diode on 5V rail to ESP32 VIN (optional) AND explicit rule: flip battery switch OFF before plugging USB.",
+    "estimated_peak_stall_current_a": {
+      "two_n20_6v_standard": 2.4,
+      "two_n20_6v_high_power": 3.8,
+      "esp32_wifi_tx_peak": 0.4,
+      "ir_array_6ch_at_3v3": 0.12
+    },
+    "bulk_capacitance_vm": "470 uF 16 V electrolytic + 0.1 uF ceramic across VM-GND at motor driver"
+  },
+  "esp32_pinout_30pin_devkit_v1": {
+    "adc1_ir_sensors": {
+      "IR0_far_left": "GPIO36 (VP / ADC1_CH0)",
+      "IR1_mid_left": "GPIO39 (VN / ADC1_CH3)",
+      "IR2_center_left": "GPIO34 (ADC1_CH6)",
+      "IR3_center_right": "GPIO35 (ADC1_CH7)",
+      "IR4_mid_right": "GPIO32 (ADC1_CH4)",
+      "IR5_far_right": "GPIO33 (ADC1_CH5)"
+    },
+    "motor_driver_tb6612fng": {
+      "PWMA": "GPIO25",
+      "AIN1": "GPIO26",
+      "AIN2": "GPIO27",
+      "PWMB": "GPIO18",
+      "BIN1": "GPIO19",
+      "BIN2": "GPIO23",
+      "STBY": "GPIO21"
+    },
+    "ui_and_aux": {
+      "IR_EMITTER_CTRL_optional": "GPIO22",
+      "START_CAL_BUTTON_to_GND": "GPIO4 (INPUT_PULLUP)",
+      "STATUS_LED": "GPIO2 (onboard)"
+    },
+    "notes": [
+      "All 6 analog sensors use ADC1 so Wi-Fi/BLE live tuning works without ADC2 conflicts.",
+      "Avoids GPIO12 strapping pin used in the reference repo.",
+      "Classic 30-pin ESP32-DevKit-V1 only exposes 6 ADC1 pins. For 8 sensors, use a digital RC array (e.g., QTR-MD-08RC) or add an external ADC/mux."
+    ]
+  },
+  "bom": [
+    {
+      "id": "mcu",
+      "part": "ESP32-DevKit-V1 (30-pin)",
+      "qty": 1,
+      "role": "Controller + Wi-Fi/BLE live PID tuning",
+      "est_usd": "4-7",
+      "est_inr": "350-550",
+      "drop_in_alternatives": [
+        "ESP32-S3-DevKitC-1",
+        "Seeed XIAO ESP32-S3 (lighter, fewer pins)"
+      ]
+    },
+    {
+      "id": "driver",
+      "part": "TB6612FNG dual motor driver breakout (2.54 mm headers)",
+      "qty": 1,
+      "role": "Dual H-bridge (1.2 A cont / 3.2 A peak per ch, VCC tied to 3.3 V)",
+      "est_usd": "2-4",
+      "est_inr": "180-350",
+      "drop_in_alternatives": [
+        "DRV8833 breakout (VM max 10.8 V, safe for 2S)",
+        "Dual-channel MX1508 (budget, lower current)"
+      ]
+    },
+    {
+      "id": "sensors",
+      "part": "6-channel (or QTR-MD-08A / QTR-8RC) analog/RC IR reflectance array, 3.3 V-safe",
+      "qty": 1,
+      "role": "High-resolution line position feedback (~8-9.5 mm pitch)",
+      "est_usd": "6-14",
+      "est_inr": "350-1100",
+      "drop_in_alternatives": [
+        "Pololu QTR-MD-08RC (digital RC, best for 8 ch on ESP32)",
+        "Pololu QTR-MD-06A (6 ch analog, native 3.3 V)",
+        "Generic 5-ch TCRT5000 analog array (run at 3.3 V or add 10k/18k dividers)"
+      ]
+    },
+    {
+      "id": "motors",
+      "part": "N20 micro metal gear motor (6 V, 500-600 RPM baseline; 1000 RPM for speed)",
+      "qty": 2,
+      "role": "Differential drive propulsion (3 mm D-shaft)",
+      "est_usd": "6-12",
+      "est_inr": "400-900",
+      "drop_in_alternatives": [
+        "Pololu Micro Metal Gearmotor 30:1 / 50:1 HPCB 6 V",
+        "1000 RPM N20 6 V (swap in after PID is tuned)"
+      ]
+    },
+    {
+      "id": "wheels",
+      "part": "32-34 mm silicone/rubber wheels for 3 mm D-shaft",
+      "qty": 2,
+      "role": "High-grip low-slip tires",
+      "est_usd": "3-6",
+      "est_inr": "200-400",
+      "drop_in_alternatives": [
+        "Pololu 32x7 mm wheel",
+        "3D-printed rim + silicone O-ring tire"
+      ]
+    },
+    {
+      "id": "battery",
+      "part": "2S LiPo 7.4 V 450-850 mAh (>= 25C) with XT30/JST",
+      "qty": 1,
+      "role": "High-discharge lightweight power source",
+      "est_usd": "6-12",
+      "est_inr": "500-900",
+      "drop_in_alternatives": [
+        "2x 14500/18650 Li-ion cells in 2S holder (heavier, bench/learning)"
+      ]
+    },
+    {
+      "id": "buck",
+      "part": "Mini360 or MP1584EN 5 V adjustable buck converter",
+      "qty": 1,
+      "role": "Cool, efficient 5 V rail for ESP32 (replaces hot LM7805)",
+      "est_usd": "1-2",
+      "est_inr": "80-150",
+      "drop_in_alternatives": [
+        "Pololu D24V5F5 / S7V8F5 fixed 5 V regulator"
+      ]
+    },
+    {
+      "id": "passives_misc",
+      "part": "470 uF/16 V cap, 0.1 uF ceramic cap, 1N5819 diode, SPST slide switch (>= 3 A), tactile button, 2.54 mm headers, 22-24 AWG silicone wire, 3D-printed/acrylic chassis, M3 hardware, ball caster/PTFE skid, Velcro strap",
+      "qty": 1,
+      "role": "Power filtering, safety switching, wiring, mounting",
+      "est_usd": "6-12",
+      "est_inr": "400-800",
+      "drop_in_alternatives": [
+        "Perforated protoboard carrier first; custom 2-layer KiCad PCB in Phase 4"
+      ]
+    }
+  ],
+  "modular_repair_parts": [
+    "n20_clamp_bracket (reprintable cradle per motor side)",
+    "sensor_boom_bar (swappable for 5/6/8-ch arrays + slotted height)",
+    "front_skid_or_caster_mount",
+    "battery_tray_clip"
+  ],
+  "note": "Prices are rough maker ranges; verify live availability and exact specs on purchase day."
+}

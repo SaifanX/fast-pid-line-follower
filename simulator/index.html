@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PID Line Follower Simulator — V1 Fast &amp; Slick</title>
+<style>
+  :root {
+    --bg: #0c0f14;
+    --panel: #141922;
+    --panel2: #1a212d;
+    --border: #263042;
+    --text: #e6ecf5;
+    --muted: #8b98ae;
+    --accent: #38bdf8;
+    --accent2: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    display: grid;
+    grid-template-rows: auto 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 16px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    gap: 12px;
+  }
+  header h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .badge {
+    font-size: 11px;
+    font-family: var(--mono);
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(56,189,248,0.14);
+    color: var(--accent);
+    border: 1px solid rgba(56,189,248,0.3);
+  }
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  button, select {
+    background: var(--panel2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  button:hover, select:hover { border-color: var(--accent); }
+  button.primary {
+    background: #0284c7;
+    border-color: #38bdf8;
+    font-weight: 600;
+  }
+  button.primary:hover { background: #0369a1; }
+  button.active {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    background: rgba(34,197,94,0.12);
+  }
+  main {
+    display: grid;
+    grid-template-columns: 1fr 355px;
+    min-height: 0;
+  }
+  .stage-wrap {
+    display: grid;
+    grid-template-rows: 1fr 145px;
+    min-width: 0;
+    min-height: 0;
+    background: #090c11;
+    position: relative;
+  }
+  #trackCanvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .hud {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    pointer-events: none;
+  }
+  .stat {
+    background: rgba(16,22,31,0.86);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 10px;
+    backdrop-filter: blur(6px);
+    min-width: 82px;
+  }
+  .stat .label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .stat .val { font-family: var(--mono); font-size: 14px; font-weight: 700; margin-top: 1px; }
+  .scope-wrap {
+    border-top: 1px solid var(--border);
+    background: #0b0e14;
+    position: relative;
+    padding: 4px 10px 6px;
+    display: flex;
+    flex-direction: column;
+  }
+  .scope-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-family: var(--mono);
+    color: var(--muted);
+    margin-bottom: 2px;
+  }
+  .legend span { margin-left: 10px; }
+  #scopeCanvas { width: 100%; flex: 1; display: block; min-height: 0; }
+  aside {
+    background: var(--panel);
+    border-left: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 12px 14px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .group {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .group-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .slider-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 6px;
+  }
+  .slider-row label { font-size: 12px; color: var(--text); }
+  .slider-row .num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    min-width: 48px;
+    text-align: right;
+  }
+  input[type="range"] {
+    grid-column: 1 / -1;
+    width: 100%;
+    accent-color: var(--accent);
+    margin: 0;
+    height: 16px;
+  }
+  .presets {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .toggles {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle input { accent-color: var(--accent2); width: 15px; height: 15px; cursor: pointer; }
+  .ir-bar {
+    display: grid;
+    gap: 4px;
+    margin-top: 2px;
+  }
+  .ir-cell {
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+  }
+  .note {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+  .status-pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .ok { background: rgba(34,197,94,0.16); color: var(--accent2); }
+  .warn { background: rgba(245,158,11,0.18); color: var(--warn); }
+  .lost { background: rgba(239,68,68,0.18); color: var(--danger); }
+  @media (max-width: 920px) {
+    body { height: auto; overflow: auto; }
+    main { grid-template-columns: 1fr; }
+    .stage-wrap { height: 68vh; }
+    aside { border-left: none; border-top: 1px solid var(--border); }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>PID Line Follower Sim <span class="badge">V1 • 2S + TB6612FNG + ADC1</span></h1>
+  <div class="toolbar">
+    <select id="trackSelect" title="Select Track">
+      <option value="hairpin">Track: Hairpin Speedway</option>
+      <option value="chicane">Track: Fast Oval + Chicane</option>
+      <option value="tech90">Track: 90° Technical Loop</option>
+    </select>
+    <button id="playBtn" class="primary">Pause</button>
+    <button id="resetBtn">Reset</button>
+    <button id="copyBtn">Copy ESP32 Gains</button>
+  </div>
+</header>
+
+<main>
+  <section class="stage-wrap">
+    <canvas id="trackCanvas"></canvas>
+    <div class="hud">
+      <div class="stat"><div class="label">Lap Time</div><div class="val" id="hudLap">0.00 s</div></div>
+      <div class="stat"><div class="label">Best Lap</div><div class="val" id="hudBest">—</div></div>
+      <div class="stat"><div class="label">Speed</div><div class="val" id="hudSpeed">0.00 m/s</div></div>
+      <div class="stat"><div class="label">Lat. Grip</div><div class="val" id="hudGrip">0%</div></div>
+      <div class="stat"><div class="label">Line Loss</div><div class="val" id="hudLoss">0</div></div>
+      <div class="stat"><div class="label">State</div><div class="val"><span id="hudState" class="status-pill ok">LOCK</span></div></div>
+    </div>
+    <div class="scope-wrap">
+      <div class="scope-header">
+        <span>REAL-TIME TELEMETRY (500 Hz Control Loop)</span>
+        <span class="legend">
+          <span style="color:#38bdf8">● Error</span>
+          <span style="color:#f59e0b">● Left PWM</span>
+          <span style="color:#22c55e">● Right PWM</span>
+        </span>
+      </div>
+      <canvas id="scopeCanvas"></canvas>
+    </div>
+  </section>
+
+  <aside>
+    <div class="group">
+      <div class="group-title">Quick Presets</div>
+      <div class="presets">
+        <button data-preset="safe">Safe Learning</button>
+        <button data-preset="balanced">Balanced Fast</button>
+        <button data-preset="brake">Active-Brake Race</button>
+        <button data-preset="turbo">EDF Turbo Fan</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-title">PID &amp; Corner Braking</div>
+      <div class="slider-row">
+        <label for="kp">Kp (Proportional)</label><span class="num" id="kpVal">0.95</span>
+        <input id="kp" type="range" min="0" max="2.5" step="0.01" value="0.95" />
+      </div>
+      <div class="slider-row">
+        <label for="ki">Ki (Integral, clamped)</label><span class="num" id="kiVal">0.00</span>
+        <input id="ki" type="range" min="0" max="0.2" step="0.005" value="0" />
+      </div>
+      <div class="slider-row">
+        <label for="kd">Kd (Derivative)</label><span class="num" id="kdVal">0.28</span>
+        <input id="kd" type="range" min="0" max="1.2" step="0.01" value="0.28" />
+      </div>
+      <div class="slider-row">
+        <label for="baseSpeed">Base Speed (%)</label><span class="num" id="baseSpeedVal">68%</span>
+        <input id="baseSpeed" type="range" min="20" max="100" step="1" value="68" />
+      </div>
+      <div class="slider-row">
+        <label for="cornerBrake">Corner Slowdown (%)</label><span class="num" id="cornerBrakeVal">45%</span>
+        <input id="cornerBrake" type="range" min="0" max="90" step="1" value="45" />
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Hardware &amp; Physics Options</div>
+      <div class="toggles">
+        <label class="toggle"><span>TB6612FNG Active Short-Brake</span><input type="checkbox" id="activeBrake" checked /></label>
+        <label class="toggle"><span>EDF Suction Fan (3× downforce)</span><input type="checkbox" id="edfFan" /></label>
+        <label class="toggle"><span>Sensor Shroud (blocks glare)</span><input type="checkbox" id="shroud" checked /></label>
+        <label class="toggle"><span>8-ch Array (off = 6-ch ADC1)</span><input type="checkbox" id="ch8" /></label>
+      </div>
+      <div class="slider-row" style="margin-top:4px;">
+        <label for="boom">Sensor Look-Ahead (mm)</label><span class="num" id="boomVal">82 mm</span>
+        <input id="boom" type="range" min="35" max="115" step="1" value="82" />
+      </div>
+      <div class="slider-row">
+        <label for="grip">Tire Grip (μ)</label><span class="num" id="gripVal">1.15</span>
+        <input id="grip" type="range" min="0.45" max="1.6" step="0.05" value="1.15" />
+      </div>
+      <div class="slider-row">
+        <label for="ambient">Ambient IR Glare</label><span class="num" id="ambientVal">10%</span>
+        <input id="ambient" type="range" min="0" max="60" step="1" value="10" />
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="group-title">Live IR Array <span id="errReadout" style="font-family:var(--mono);color:var(--muted)">err 0.00</span></div>
+      <div class="ir-bar" id="irBar"></div>
+      <div class="note">
+        Chassis model matches our printable low-CG build: <b>84 mm</b> wheel track, <b>32 mm</b> silicone tires, low-CG battery over axle, forward sensor boom. Try toggling <b>Active Short-Brake</b> or <b>EDF Suction Fan</b> on <i>Hairpin Speedway</i>!
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  // ===== Track geometry (world units = meters, 1.0 m = 1000 mm) =====
+  // Closed Catmull-Rom spline sampled densely for crisp rendering and fast distance lookup.
+  const TRACK_DEFS = {
+    hairpin: [
+      [-0.75, -0.45], [-0.15, -0.45], [0.45, -0.45], [0.78, -0.35],
+      [0.86, -0.10], [0.68, 0.04], [0.42, -0.06], [0.22, 0.08],
+      [0.44, 0.28], [0.72, 0.38], [0.55, 0.56], [0.10, 0.52],
+      [-0.32, 0.54], [-0.72, 0.42], [-0.88, 0.18], [-0.66, -0.04],
+      [-0.45, -0.16], [-0.78, -0.26]
+    ],
+    chicane: [
+      [-0.65, -0.42], [0.0, -0.42], [0.65, -0.42], [0.92, -0.18],
+      [0.92, 0.18], [0.65, 0.42], [0.20, 0.42], [0.02, 0.28],
+      [-0.18, 0.44], [-0.65, 0.42], [-0.92, 0.18], [-0.92, -0.18]
+    ],
+    tech90: [
+      [-0.80, -0.44], [0.20, -0.44], [0.78, -0.44], [0.86, -0.36],
+      [0.86, -0.02], [0.78, 0.05], [0.25, 0.05], [0.16, 0.12],
+      [0.16, 0.42], [0.08, 0.50], [-0.76, 0.50], [-0.86, 0.42],
+      [-0.86, 0.12], [-0.60, 0.06], [-0.60, -0.18], [-0.84, -0.24],
+      [-0.86, -0.38]
+    ]
+  };
+
+  const LINE_WIDTH = 0.022; // 22 mm matte black tape
+  const WHEEL_TRACK = 0.084; // 84 mm between wheel centers
+  const MAX_MOTOR_SPEED = 1.95; // m/s at 100% on 2S LiPo (approx 1000 RPM / 32mm wheel)
+  const MOTOR_TAU_DRIVE = 0.085; // drive response time constant (s)
+  const MOTOR_TAU_BRAKE = 0.032; // active short-brake stops much faster!
+  const MOTOR_TAU_COAST = 0.19;  // coasting lingers
+  const DT = 0.002;              // 500 Hz control loop!
+  const G = 9.81;
+
+  let trackPoints = [];
+  let trackKey = 'hairpin';
+  let trail = [];
+  const MAX_TRAIL = 420;
+
+  function catmullRom(p0, p1, p2, p3, t) {
+    const t2 = t * t, t3 = t2 * t;
+    return [
+      0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+      0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+    ];
+  }
+
+  function buildTrack(key) {
+    const ctrl = TRACK_DEFS[key];
+    const pts = [];
+    const n = ctrl.length;
+    const steps = 28;
+    for (let i = 0; i < n; i++) {
+      const p0 = ctrl[(i - 1 + n) % n];
+      const p1 = ctrl[i];
+      const p2 = ctrl[(i + 1) % n];
+      const p3 = ctrl[(i + 2) % n];
+      for (let s = 0; s < steps; s++) {
+        pts.push(catmullRom(p0, p1, p2, p3, s / steps));
+      }
+    }
+    trackPoints = pts;
+  }
+
+  function distToTrack(x, y) {
+    let bestD2 = Infinity;
+    let bestIdx = 0;
+    const n = trackPoints.length;
+    for (let i = 0; i < n; i++) {
+      const dx = x - trackPoints[i][0];
+      const dy = y - trackPoints[i][1];
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) { bestD2 = d2; bestIdx = i; }
+    }
+    return { dist: Math.sqrt(bestD2), idx: bestIdx };
+  }
+
+  // ===== Robot state =====
+  let robot = {};
+  let running = true;
+  let lapStart = 0;
+  let simTime = 0;
+  let bestLap = null;
+  let lastTrackIdx = 0;
+  let passedHalf = false;
+  let lossCount = 0;
+  let wasLost = false;
+  let scopeData = [];
+  const MAX_SCOPE = 260;
+
+  // ===== Controls =====
+  const el = id => document.getElementById(id);
+  const ctrlIds = ['kp', 'ki', 'kd', 'baseSpeed', 'cornerBrake', 'boom', 'grip', 'ambient'];
+
+  function readParams() {
+    return {
+      kp: +el('kp').value,
+      ki: +el('ki').value,
+      kd: +el('kd').value,
+      baseSpeed: +el('baseSpeed').value / 100,
+      cornerBrake: +el('cornerBrake').value / 100,
+      boom: +el('boom').value / 1000,
+      grip: +el('grip').value,
+      ambient: +el('ambient').value / 100,
+      activeBrake: el('activeBrake').checked,
+      edfFan: el('edfFan').checked,
+      shroud: el('shroud').checked,
+      ch8: el('ch8').checked
+    };
+  }
+
+  function syncLabels() {
+    el('kpVal').textContent = (+el('kp').value).toFixed(2);
+    el('kiVal').textContent = (+el('ki').value).toFixed(3);
+    el('kdVal').textContent = (+el('kd').value).toFixed(2);
+    el('baseSpeedVal').textContent = el('baseSpeed').value + '%';
+    el('cornerBrakeVal').textContent = el('cornerBrake').value + '%';
+    el('boomVal').textContent = el('boom').value + ' mm';
+    el('gripVal').textContent = (+el('grip').value).toFixed(2);
+    el('ambientVal').textContent = el('ambient').value + '%';
+    buildIRCells();
+  }
+
+  const PRESETS = {
+    safe: { kp: 0.65, ki: 0.0, kd: 0.16, baseSpeed: 45, cornerBrake: 35, activeBrake: true, edfFan: false, boom: 82 },
+    balanced: { kp: 0.95, ki: 0.0, kd: 0.28, baseSpeed: 68, cornerBrake: 45, activeBrake: true, edfFan: false, boom: 82 },
+    brake: { kp: 1.25, ki: 0.0, kd: 0.42, baseSpeed: 84, cornerBrake: 62, activeBrake: true, edfFan: false, boom: 85 },
+    turbo: { kp: 1.42, ki: 0.0, kd: 0.48, baseSpeed: 100, cornerBrake: 46, activeBrake: true, edfFan: true, boom: 88 }
+  };
+
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const p = PRESETS[btn.dataset.preset];
+      el('kp').value = p.kp;
+      el('ki').value = p.ki;
+      el('kd').value = p.kd;
+      el('baseSpeed').value = p.baseSpeed;
+      el('cornerBrake').value = p.cornerBrake;
+      el('activeBrake').checked = p.activeBrake;
+      el('edfFan').checked = p.edfFan;
+      el('boom').value = p.boom;
+      syncLabels();
+    });
+  });
+
+  ctrlIds.forEach(id => el(id).addEventListener('input', syncLabels));
+  el('ch8').addEventListener('change', buildIRCells);
+  el('trackSelect').addEventListener('change', e => {
+    trackKey = e.target.value;
+    bestLap = null;
+    resetSim();
+  });
+  el('playBtn').addEventListener('click', () => {
+    running = !running;
+    el('playBtn').textContent = running ? 'Pause' : 'Run';
+  });
+  el('resetBtn').addEventListener('click', resetSim);
+  el('copyBtn').addEventListener('click', () => {
+    const p = readParams();
+    const snippet =
+`// Tuned PID gains from simulator (${trackKey})
+const float KP = ${p.kp.toFixed(3)}f;
+const float KI = ${p.ki.toFixed(4)}f;
+const float KD = ${p.kd.toFixed(3)}f;
+const float BASE_SPEED = ${p.baseSpeed.toFixed(2)}f;
+const float CORNER_BRAKE = ${p.cornerBrake.toFixed(2)}f;
+const bool  ACTIVE_BRAKE = ${p.activeBrake};`;
+    navigator.clipboard?.writeText(snippet).catch(() => {});
+    const old = el('copyBtn').textContent;
+    el('copyBtn').textContent = 'Copied!';
+    setTimeout(() => el('copyBtn').textContent = old, 1200);
+  });
+
+  function buildIRCells() {
+    const count = el('ch8').checked ? 8 : 6;
+    const bar = el('irBar');
+    bar.style.gridTemplateColumns = `repeat(${count}, 1fr)`;
+    if (bar.children.length !== count) {
+      bar.innerHTML = '';
+      for (let i = 0; i < count; i++) {
+        const d = document.createElement('div');
+        d.className = 'ir-cell';
+        d.textContent = 'S' + i;
+        bar.appendChild(d);
+      }
+    }
+  }
+
+  function resetSim() {
+    buildTrack(trackKey);
+    const p0 = trackPoints[0];
+    const p1 = trackPoints[3];
+    const theta = Math.atan2(p1[1] - p0[1], p1[0] - p0[0]);
+    robot = {
+      x: p0[0], y: p0[1], theta,
+      vL: 0, vR: 0,
+      cmdL: 0, cmdR: 0,
+      err: 0, prevErr: 0, integral: 0, dFilt: 0,
+      lastDir: 1,
+      sensors: [],
+      lost: false, lostTimer: 0,
+      slipPct: 0,
+      disarmed: false
+    };
+    trail = [];
+    scopeData = [];
+    simTime = 0;
+    lapStart = 0;
+    lastTrackIdx = 0;
+    passedHalf = false;
+    lossCount = 0;
+    wasLost = false;
+    el('hudBest').textContent = bestLap ? bestLap.toFixed(2) + ' s' : '—';
+  }
+
+  // ===== Simulation step (500 Hz) =====
+  let tickCount = 0;
+  function stepPhysics(p) {
+    if (robot.disarmed) return;
+    simTime += DT;
+
+    const count = p.ch8 ? 8 : 6;
+    const pitch = p.ch8 ? 0.0082 : 0.0095; // mm between IR emitters
+    const half = (count - 1) / 2;
+    const cosT = Math.cos(robot.theta);
+    const sinT = Math.sin(robot.theta);
+
+    // Ambient glare effect (vastly reduced when shroud is installed!)
+    const glareLevel = p.shroud ? p.ambient * 0.14 : p.ambient * 0.95;
+
+    const readings = [];
+    let wSum = 0, sSum = 0;
+    for (let i = 0; i < count; i++) {
+      const lateral = (i - half) * pitch; // negative = left in body frame? In screen coords +y down, left is -y
+      const sx = robot.x + cosT * p.boom - sinT * lateral;
+      const sy = robot.y + sinT * p.boom + cosT * lateral;
+      const { dist } = distToTrack(sx, sy);
+      // Smooth Gaussian reflectance response around tape edge
+      const sigma = LINE_WIDTH * 0.42;
+      let val = Math.exp(-(dist * dist) / (2 * sigma * sigma));
+      if (glareLevel > 0) {
+        const noise = (Math.random() - 0.35) * glareLevel;
+        val = Math.max(0, Math.min(1, val * (1 - glareLevel * 0.35) + noise));
+      }
+      readings.push(val);
+      if (val > 0.08) {
+        const normPos = (i - half) / half; // -1 (left) .. +1 (right)
+        wSum += val * normPos;
+        sSum += val;
+      }
+    }
+    robot.sensors = readings;
+
+    let cmdL = 0, cmdR = 0;
+    if (sSum < 0.16) {
+      robot.lost = true;
+      robot.lostTimer += DT;
+      if (!wasLost) { lossCount++; wasLost = true; }
+      // Safe bounded spin recovery in last known line direction
+      const rec = 0.58;
+      cmdL = robot.lastDir >= 0 ? rec : -rec;
+      cmdR = robot.lastDir >= 0 ? -rec : rec;
+      if (robot.lostTimer > 1.8) {
+        // Auto-disarm safety timeout like real firmware
+        cmdL = 0; cmdR = 0;
+        robot.disarmed = true;
+      }
+    } else {
+      robot.lost = false;
+      robot.lostTimer = 0;
+      wasLost = false;
+
+      const err = wSum / sSum; // -1 .. +1
+      robot.err = err;
+      if (Math.abs(err) > 0.12) robot.lastDir = err > 0 ? 1 : -1;
+
+      robot.integral = Math.max(-0.8, Math.min(0.8, robot.integral + err * DT));
+      const dRaw = (err - robot.prevErr) / DT;
+      // Low-pass filter derivative (cuts noise without killing phase lead)
+      robot.dFilt = robot.dFilt * 0.82 + (dRaw * 0.015) * 0.18;
+      robot.prevErr = err;
+
+      const pid = p.kp * err + p.ki * robot.integral + p.kd * robot.dFilt * 10;
+
+      // Error-based corner slowdown (blasts straights, hugs tight bends!)
+      const speedScale = Math.max(0.28, 1.0 - p.cornerBrake * Math.min(1, Math.abs(err) * 1.15));
+      const targetBase = p.baseSpeed * speedScale;
+
+      cmdL = Math.max(-1, Math.min(1, targetBase + pid));
+      cmdR = Math.max(-1, Math.min(1, targetBase - pid));
+    }
+
+    robot.cmdL = cmdL;
+    robot.cmdR = cmdR;
+
+    const targetVL = cmdL * MAX_MOTOR_SPEED;
+    const targetVR = cmdR * MAX_MOTOR_SPEED;
+
+    const tauL = Math.abs(targetVL) < Math.abs(robot.vL) || Math.sign(targetVL) !== Math.sign(robot.vL)
+      ? (p.activeBrake ? MOTOR_TAU_BRAKE : MOTOR_TAU_COAST) : MOTOR_TAU_DRIVE;
+    const tauR = Math.abs(targetVR) < Math.abs(robot.vR) || Math.sign(targetVR) !== Math.sign(robot.vR)
+      ? (p.activeBrake ? MOTOR_TAU_BRAKE : MOTOR_TAU_COAST) : MOTOR_TAU_DRIVE;
+
+    robot.vL += (targetVL - robot.vL) * (DT / tauL);
+    robot.vR += (targetVR - robot.vR) * (DT / tauR);
+
+    let v = 0.5 * (robot.vL + robot.vR);
+    let omega = (robot.vR - robot.vL) / WHEEL_TRACK; // Wait: in screen coords +y down, right turn = +omega
+    // Flip sign so positive err (right sensor sees line) turns right (+theta in +y-down canvas!)
+    omega = (robot.vL - robot.vR) / WHEEL_TRACK;
+
+    // Lateral acceleration vs tire grip (+ EDF suction downforce multiplier!)
+    const downforceMult = p.edfFan ? 3.0 : 1.0;
+    const maxLatA = p.grip * G * downforceMult;
+    const latA = Math.abs(v * omega);
+    robot.slipPct = Math.min(150, (latA / maxLatA) * 100);
+
+    // If exceeding tire grip, simulate realistic understeer / outward drift!
+    let driftX = 0, driftY = 0;
+    if (latA > maxLatA) {
+      const excess = Math.min(1.4, (latA - maxLatA) / G);
+      const slideSign = omega >= 0 ? -1 : 1; // pushed outward
+      const nx = -sinT * slideSign;
+      const ny = cosT * slideSign;
+      driftX = nx * excess * 0.42 * DT;
+      driftY = ny * excess * 0.42 * DT;
+      // Scrub a bit of yaw authority while skidding
+      omega *= Math.max(0.55, maxLatA / latA);
+    }
+
+    robot.theta += omega * DT;
+    robot.x += Math.cos(robot.theta) * v * DT + driftX;
+    robot.y += Math.sin(robot.theta) * v * DT + driftY;
+
+    // Lap counting
+    const { idx } = distToTrack(robot.x, robot.y);
+    const n = trackPoints.length;
+    if (idx > n * 0.45 && idx < n * 0.65) passedHalf = true;
+    if (passedHalf && lastTrackIdx > n * 0.85 && idx < n * 0.15) {
+      const lap = simTime - lapStart;
+      if (lap > 1.2) {
+        if (bestLap === null || lap < bestLap) bestLap = lap;
+        el('hudBest').textContent = bestLap.toFixed(2) + ' s';
+      }
+      lapStart = simTime;
+      passedHalf = false;
+    }
+    lastTrackIdx = idx;
+
+    tickCount++;
+    if (tickCount % 6 === 0) {
+      trail.push([robot.x, robot.y, robot.slipPct > 100 ? 1 : 0]);
+      if (trail.length > MAX_TRAIL) trail.shift();
+      scopeData.push([robot.err, robot.cmdL, robot.cmdR]);
+      if (scopeData.length > MAX_SCOPE) scopeData.shift();
+    }
+  }
+
+  // ===== Rendering =====
+  const trackCanvas = el('trackCanvas');
+  const tctx = trackCanvas.getContext('2d');
+  const scopeCanvas = el('scopeCanvas');
+  const sctx = scopeCanvas.getContext('2d');
+
+  function resizeCanvases() {
+    const dpr = window.devicePixelRatio || 1;
+    const tr = trackCanvas.getBoundingClientRect();
+    trackCanvas.width = Math.max(1, tr.width * dpr);
+    trackCanvas.height = Math.max(1, tr.height * dpr);
+    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const sr = scopeCanvas.getBoundingClientRect();
+    scopeCanvas.width = Math.max(1, sr.width * dpr);
+    scopeCanvas.height = Math.max(1, sr.height * dpr);
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resizeCanvases);
+
+  function drawTrack(p) {
+    const w = trackCanvas.getBoundingClientRect().width;
+    const h = trackCanvas.getBoundingClientRect().height;
+    tctx.clearRect(0, 0, w, h);
+
+    // Subtle track mat
+    tctx.fillStyle = '#0d121a';
+    tctx.fillRect(0, 0, w, h);
+
+    const scale = Math.min(w / 2.25, h / 1.38);
+    const ox = w * 0.5;
+    const oy = h * 0.5;
+    const toX = wx => ox + wx * scale;
+    const toY = wy => oy + wy * scale;
+
+    // White posterboard surface
+    tctx.fillStyle = '#e9edf2';
+    const boardW = 2.08 * scale, boardH = 1.24 * scale;
+    tctx.beginPath();
+    tctx.roundRect(ox - boardW / 2, oy - boardH / 2, boardW, boardH, 16);
+    tctx.fill();
+
+    // Subtle grid on posterboard
+    tctx.strokeStyle = 'rgba(20,30,45,0.06)';
+    tctx.lineWidth = 1;
+    for (let gx = -0.9; gx <= 0.91; gx += 0.2) {
+      tctx.beginPath();
+      tctx.moveTo(toX(gx), oy - boardH / 2);
+      tctx.lineTo(toX(gx), oy + boardH / 2);
+      tctx.stroke();
+    }
+    for (let gy = -0.5; gy <= 0.51; gy += 0.2) {
+      tctx.beginPath();
+      tctx.moveTo(ox - boardW / 2, toY(gy));
+      tctx.lineTo(ox + boardW / 2, toY(gy));
+      tctx.stroke();
+    }
+
+    // Matte black tape line
+    tctx.beginPath();
+    trackPoints.forEach((pt, i) => {
+      if (i === 0) tctx.moveTo(toX(pt[0]), toY(pt[1]));
+      else tctx.lineTo(toX(pt[0]), toY(pt[1]));
+    });
+    tctx.closePath();
+    tctx.strokeStyle = '#151921';
+    tctx.lineWidth = Math.max(4, LINE_WIDTH * scale);
+    tctx.lineJoin = 'round';
+    tctx.stroke();
+
+    // Start/finish gate marker
+    const s0 = trackPoints[0], s1 = trackPoints[2];
+    const ang = Math.atan2(s1[1] - s0[1], s1[0] - s0[0]) + Math.PI / 2;
+    tctx.save();
+    tctx.translate(toX(s0[0]), toY(s0[1]));
+    tctx.rotate(ang);
+    tctx.strokeStyle = '#0284c7';
+    tctx.lineWidth = 3;
+    tctx.beginPath();
+    tctx.moveTo(-LINE_WIDTH * 1.9 * scale, 0);
+    tctx.lineTo(LINE_WIDTH * 1.9 * scale, 0);
+    tctx.stroke();
+    tctx.restore();
+
+    // Trajectory trail (red when skidding!)
+    for (let i = 1; i < trail.length; i++) {
+      tctx.beginPath();
+      tctx.moveTo(toX(trail[i - 1][0]), toY(trail[i - 1][1]));
+      tctx.lineTo(toX(trail[i][0]), toY(trail[i][1]));
+      tctx.strokeStyle = trail[i][2] ? 'rgba(239,68,68,0.85)' : 'rgba(14,165,233,0.55)';
+      tctx.lineWidth = 2.2;
+      tctx.stroke();
+    }
+
+    // Draw robot chassis
+    tctx.save();
+    tctx.translate(toX(robot.x), toY(robot.y));
+    tctx.rotate(robot.theta);
+
+    // Sensor boom
+    tctx.fillStyle = '#334155';
+    tctx.fillRect(0, -0.011 * scale, p.boom * scale, 0.022 * scale);
+
+    // Main low-CG skeleton plate
+    tctx.fillStyle = '#1e293b';
+    tctx.strokeStyle = p.edfFan ? '#22c55e' : '#38bdf8';
+    tctx.lineWidth = 2;
+    tctx.beginPath();
+    tctx.roundRect(-0.036 * scale, -0.032 * scale, 0.072 * scale, 0.064 * scale, 8);
+    tctx.fill();
+    tctx.stroke();
+
+    // EDF suction fan ring if enabled
+    if (p.edfFan) {
+      tctx.beginPath();
+      tctx.arc(0.012 * scale, 0, 0.016 * scale, 0, Math.PI * 2);
+      tctx.fillStyle = 'rgba(34,197,94,0.35)';
+      tctx.fill();
+      tctx.strokeStyle = '#22c55e';
+      tctx.stroke();
+    }
+
+    // Drive wheels (silicone tires)
+    tctx.fillStyle = '#0f172a';
+    tctx.fillRect(-0.017 * scale, -0.047 * scale, 0.034 * scale, 0.011 * scale);
+    tctx.fillRect(-0.017 * scale, 0.036 * scale, 0.034 * scale, 0.011 * scale);
+
+    // Status RGB LED
+    tctx.beginPath();
+    tctx.arc(-0.016 * scale, 0, Math.max(3, 0.005 * scale), 0, Math.PI * 2);
+    tctx.fillStyle = robot.disarmed ? '#ef4444' : (robot.lost ? '#f59e0b' : '#22c55e');
+    tctx.fill();
+
+    // Sensor bar + live dots
+    const count = p.ch8 ? 8 : 6;
+    const pitch = p.ch8 ? 0.0082 : 0.0095;
+    const half = (count - 1) / 2;
+    const barW = (count * pitch + 0.008) * scale;
+    tctx.fillStyle = p.shroud ? '#0f172a' : '#475569';
+    tctx.fillRect(p.boom * scale - 0.007 * scale, -barW / 2, 0.014 * scale, barW);
+
+    for (let i = 0; i < count; i++) {
+      const ly = (i - half) * pitch * scale;
+      const val = robot.sensors[i] || 0;
+      tctx.beginPath();
+      tctx.arc(p.boom * scale, ly, Math.max(2.5, 0.003 * scale), 0, Math.PI * 2);
+      tctx.fillStyle = val > 0.35 ? '#38bdf8' : '#334155';
+      tctx.fill();
+    }
+
+    tctx.restore();
+  }
+
+  function drawScope() {
+    const w = scopeCanvas.getBoundingClientRect().width;
+    const h = scopeCanvas.getBoundingClientRect().height;
+    sctx.clearRect(0, 0, w, h);
+
+    // Center line
+    sctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    sctx.lineWidth = 1;
+    sctx.beginPath();
+    sctx.moveTo(0, h / 2);
+    sctx.lineTo(w, h / 2);
+    sctx.stroke();
+
+    const series = [
+      { idx: 0, color: '#38bdf8' },
+      { idx: 1, color: '#f59e0b' },
+      { idx: 2, color: '#22c55e' }
+    ];
+    series.forEach(s => {
+      sctx.beginPath();
+      scopeData.forEach((pt, i) => {
+        const x = (i / (MAX_SCOPE - 1)) * w;
+        const y = h / 2 - pt[s.idx] * (h * 0.42);
+        if (i === 0) sctx.moveTo(x, y);
+        else sctx.lineTo(x, y);
+      });
+      sctx.strokeStyle = s.color;
+      sctx.lineWidth = 1.6;
+      sctx.stroke();
+    });
+  }
+
+  function updateHUD() {
+    const speed = Math.abs(0.5 * (robot.vL + robot.vR));
+    el('hudLap').textContent = (simTime - lapStart).toFixed(2) + ' s';
+    el('hudSpeed').textContent = speed.toFixed(2) + ' m/s';
+    el('hudGrip').textContent = Math.round(robot.slipPct) + '%';
+    el('hudGrip').style.color = robot.slipPct > 100 ? '#ef4444' : (robot.slipPct > 80 ? '#f59e0b' : '#22c55e');
+    el('hudLoss').textContent = lossCount;
+    el('errReadout').textContent = 'err ' + robot.err.toFixed(2);
+
+    const st = el('hudState');
+    if (robot.disarmed) { st.textContent = 'DISARMED'; st.className = 'status-pill lost'; }
+    else if (robot.lost) { st.textContent = 'RECOVER'; st.className = 'status-pill warn'; }
+    else { st.textContent = 'LOCK'; st.className = 'status-pill ok'; }
+
+    const bar = el('irBar');
+    for (let i = 0; i < bar.children.length; i++) {
+      const v = robot.sensors[i] || 0;
+      const cell = bar.children[i];
+      cell.style.background = `rgba(56,189,248,${(0.08 + v * 0.85).toFixed(2)})`;
+      cell.style.color = v > 0.5 ? '#06121f' : '#94a3b8';
+    }
+  }
+
+  let lastFrame = performance.now();
+  let accum = 0;
+  function frame(now) {
+    const dtFrame = Math.min(0.05, (now - lastFrame) / 1000);
+    lastFrame = now;
+    const p = readParams();
+
+    if (running) {
+      accum += dtFrame;
+      while (accum >= DT) {
+        stepPhysics(p);
+        accum -= DT;
+      }
+    }
+    drawTrack(p);
+    drawScope();
+    updateHUD();
+    requestAnimationFrame(frame);
+  }
+
+  syncLabels();
+  resetSim();
+  resizeCanvases();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

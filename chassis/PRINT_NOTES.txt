@@ -1,0 +1,35 @@
+V1 Low-CG Fast PID Line Follower — Printer-Agnostic Print & Assembly Notes
+==========================================================================
+All STL files are pre-oriented flat at Z = 0. SUPPORTS: OFF.
+
+Recommended Print Settings (any FDM printer, >= 140 x 100 mm bed):
+- Nozzle: 0.4 mm
+- Layer height: 0.20 mm
+- Walls / perimeters: 3 (1.2 mm)
+- Infill: 20% gyroid or grid
+- Material: PLA+ or PETG (avoid brittle silk PLA for motor clamps)
+- Color tip: Print sensor_shroud_bar.stl in MATTE BLACK to block stray IR glare.
+
+Parts to Print (Total ~20.5 g):
+1. stl/chassis_main_plate.stl   (x1, ~13.7 g)  - Low-CG main deck + 82 mm look-ahead boom
+2. stl/n20_clamp_cap_x2.stl     (x2, ~0.9 g ea) - Modular N20 motor top retainer (zip-tie or M3)
+3. stl/sensor_shroud_bar.stl    (x1, ~4.3 g)   - Ambient-light hood for 6-ch / 8-ch IR array
+4. stl/front_ptfe_skid.stl      (x1, ~0.7 g)   - 8.0 mm tall front skid (levels 32 mm wheels)
+
+Assembly Order:
+1. Dry-fit both N20 motors into the left/right cradles (axle center at X = 0).
+   Lock each motor with n20_clamp_cap_x2.stl + a small zip-tie or M3 screw.
+2. Mount 32 mm silicone wheels (84 mm wheel track matches simulator!).
+3. Glue/tape a tiny PTFE furniture pad (optional) on the tip of front_ptfe_skid.stl,
+   then mount it under the forward boom so the chassis sits level.
+4. Fit your IR array inside sensor_shroud_bar.stl and bolt through the slotted
+   boom holes (75-88 mm look-ahead). Adjust height so IR sensors sit 2-4 mm
+   above the track surface.
+5. Strap the 2S 450-850 mAh LiPo flat in the battery bay (centered on the axle!)
+   using a thin Velcro strap through the four deck slots.
+6. Mount ESP32-DevKit-V1 + TB6612FNG breakout + Mini360 buck using double-sided
+   VHB foam tape or short nylon standoffs.
+
+Customization:
+- Open chassis.scad in OpenSCAD, or edit constants in generate_chassis.mjs
+  and run `node chassis/generate_chassis.mjs` to regenerate all STLs.
